@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fairness Audit Report</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; margin: 0; padding: 20px; background: #f5f5f5; color: #333; }
+        .container { max-width: 1100px; margin: 0 auto; }
+        h1 { color: #1a237e; border-bottom: 3px solid #1a237e; padding-bottom: 10px; }
+        h2 { color: #283593; margin-top: 30px; }
+        .card { background: white; border-radius: 8px; padding: 20px; margin: 15px 0; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .scorecard { display: flex; gap: 15px; flex-wrap: wrap; }
+        .score-item { flex: 1; min-width: 180px; text-align: center; padding: 15px; border-radius: 8px; color: white; }
+        .pass { background: #2e7d32; }
+        .fail { background: #c62828; }
+        .warning { background: #f57f17; }
+        table { width: 100%; border-collapse: collapse; margin: 10px 0; }
+        th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #e0e0e0; }
+        th { background: #e8eaf6; font-weight: 600; }
+        .badge { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 0.85em; font-weight: 600; }
+        .badge-pass { background: #c8e6c9; color: #2e7d32; }
+        .badge-fail { background: #ffcdd2; color: #c62828; }
+        .summary-box { background: #e8eaf6; border-left: 4px solid #1a237e; padding: 15px; margin: 15px 0; }
+        .footer { text-align: center; color: #777; margin-top: 40px; font-size: 0.9em; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>Fairness Audit Report</h1>
+
+    <div class="summary-box">
+        <strong>Protected Attribute:</strong> {{ protected_attribute }}<br>
+        <strong>Overall Result:</strong>
+        {% if overall_pass %}
+            <span class="badge badge-pass">PASS</span>
+        {% else %}
+            <span class="badge badge-fail">FAIL</span>
+        {% endif %}
+        &mdash; {{ n_passed }} passed, {{ n_failed }} failed out of {{ n_metrics }} metrics
+    </div>
+
+    <h2>Fairness Scorecard</h2>
+    <div class="card">
+        <div class="scorecard">
+            <div class="score-item {{ 'pass' if overall_pass else 'fail' }}">
+                <div style="font-size:2em;">{{ n_passed }}/{{ n_metrics }}</div>
+                <div>Metrics Passed</div>
+            </div>
+            <div class="score-item {{ 'pass' if di_pass else 'fail' }}">
+                <div style="font-size:2em;">{{ di_min }}</div>
+                <div>Min Disparate Impact</div>
+            </div>
+            <div class="score-item {{ 'pass' if eo_pass else 'warning' }}">
+                <div style="font-size:2em;">{{ eo_max }}</div>
+                <div>Max EOD</div>
+            </div>
+        </div>
+    </div>
+
+    <h2>Detailed Metrics</h2>
+    <div class="card">
+        <table>
+            <thead>
+                <tr>
+                    <th>Metric</th>
+                    <th>Group</th>
+                    <th>Value</th>
+                    <th>Threshold</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for m in metrics %}
+                <tr>
+                    <td>{{ m.metric_name }}</td>
+                    <td>{{ m.unprivileged_group }}</td>
+                    <td>{{ m.value }}</td>
+                    <td>{{ m.threshold }}</td>
+                    <td><span class="badge badge-{{ m.status }}">{{ m.status | upper }}</span></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <h2>Group Statistics</h2>
+    <div class="card">
+        <table>
+            <thead>
+                <tr>
+                    <th>Group</th>
+                    <th>N</th>
+                    <th>Selection Rate</th>
+                    <th>TPR</th>
+                    <th>FPR</th>
+                    <th>PPV</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for g in group_stats %}
+                <tr>
+                    <td>{{ g.group_name }}</td>
+                    <td>{{ g.n_total }}</td>
+                    <td>{{ g.selection_rate }}</td>
+                    <td>{{ g.true_positive_rate }}</td>
+                    <td>{{ g.false_positive_rate }}</td>
+                    <td>{{ g.positive_predictive_value }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if mitigation %}
+    <h2>Mitigation Results</h2>
+    <div class="card">
+        <p><strong>Technique:</strong> {{ mitigation.technique }}</p>
+        <p><strong>Predictions Changed:</strong> {{ mitigation.n_changed }}</p>
+        <table>
+            <thead>
+                <tr><th>Group</th><th>Original Rate</th><th>Mitigated Rate</th></tr>
+            </thead>
+            <tbody>
+                {% for group, orig_rate in mitigation.original_selection_rates.items() %}
+                <tr>
+                    <td>{{ group }}</td>
+                    <td>{{ orig_rate }}</td>
+                    <td>{{ mitigation.mitigated_selection_rates[group] }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+
+    <div class="footer">
+        <p>Generated by HR AI Fairness Toolkit &mdash; {{ timestamp }}</p>
+    </div>
+</div>
+</body>
+</html>
